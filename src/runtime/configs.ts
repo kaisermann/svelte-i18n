@@ -69,6 +69,7 @@ export const defaultOptions: ConfigureOptions = {
   warnOnMissingMessages: true,
   handleMissingMessage: undefined,
   ignoreTag: true,
+  updateHtmlLang: true,
 };
 
 const options: ConfigureOptions = defaultOptions as any;

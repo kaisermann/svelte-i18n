@@ -35,7 +35,7 @@ export function getCurrentLocale() {
 internalLocale.subscribe((newLocale: string | null | undefined) => {
   current = newLocale ?? undefined;
 
-  if (typeof window !== 'undefined' && newLocale != null) {
+  if (typeof window !== 'undefined' && newLocale != null && getOptions().updateHtmlLang) {
     document.documentElement.setAttribute('lang', newLocale);
   }
 });
