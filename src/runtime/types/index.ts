@@ -107,6 +107,11 @@ export interface ConfigureOptions {
    * When this is false we only allow simple tags without any attributes
    * */
   ignoreTag: boolean;
+  /**
+   * Whether to automatically update the HTML lang attribute when locale changes.
+   * Defaults to true.
+   */
+  updateHtmlLang?: boolean;
 }
 
 export type ConfigureOptionsInit = Pick<ConfigureOptions, 'fallbackLocale'> &
