@@ -61,7 +61,6 @@
     "@kiwi/eslint-config": "^2.2.8",
     "@kiwi/prettier-config": "^2.2.8",
     "@rollup/plugin-commonjs": "^25.0.4",
-    "@types/cli-color": "^2.0.2",
     "@types/dlv": "^1.1.2",
     "@types/estree": "1.0.1",
     "@types/intl": "^1.2.0",
@@ -88,11 +87,11 @@
     "typescript": "^5.2.2"
   },
   "dependencies": {
-    "cli-color": "^2.0.3",
     "deepmerge": "^4.2.2",
     "esbuild": "^0.19.2",
     "estree-walker": "^2",
     "intl-messageformat": "^10.5.3",
+    "picocolors": "^1.1.1",
     "sade": "^1.8.1",
     "tiny-glob": "^0.2.9"
   }
