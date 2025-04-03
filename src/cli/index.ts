@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { dirname, resolve } from 'path';
 
-import color from 'cli-color';
+import color from 'picocolors';
 import sade from 'sade';
 import glob from 'tiny-glob';
 import { preprocess } from 'svelte/compiler';
