@@ -3,7 +3,7 @@ import { dirname, resolve } from 'path';
 
 import color from 'cli-color';
 import sade from 'sade';
-import glob from 'tiny-glob';
+import { glob } from 'tinyglobby';
 import { preprocess } from 'svelte/compiler';
 
 import { extractMessages } from './extract';
