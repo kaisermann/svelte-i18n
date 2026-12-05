@@ -27,6 +27,18 @@ import { unwrapFunctionStore } from './modules/unwrapFunctionStore';
 
 import type { MessageObject } from './types/index';
 
+export type {
+  InterpolationValues,
+  LocaleDictionary,
+  LocalesDictionary,
+  MessageObject,
+  MessageFormatter,
+  TimeFormatter,
+  DateFormatter,
+  NumberFormatter,
+  JSONGetter,
+} from './types/index';
+
 // defineMessages allow us to define and extract dynamic message ids
 export function defineMessages(i: Record<string, MessageObject>) {
   return i;
