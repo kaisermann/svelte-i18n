@@ -65,9 +65,13 @@ function loadLocaleQueue(locale: string, localeQueue: MessagesLoader[]) {
 
 const activeFlushes: { [key: string]: Promise<void> } = {};
 
+export function hasActiveFlush(locale: string) {
+  return Object.prototype.hasOwnProperty.call(activeFlushes, locale);
+}
+
 export function flush(locale: string): Promise<void> {
   if (!hasLocaleQueue(locale)) {
-    if (locale in activeFlushes) {
+    if (hasActiveFlush(locale)) {
       return activeFlushes[locale];
     }
 
@@ -77,20 +81,23 @@ export function flush(locale: string): Promise<void> {
   // get queue of XX-YY and XX locales
   const queues = getLocalesQueues(locale);
 
-  // todo: what happens if some loader fails?
-  activeFlushes[locale] = Promise.all(
+  const request = Promise.all(
     queues.map(([localeName, localeQueue]) =>
       loadLocaleQueue(localeName, localeQueue),
     ),
-  ).then(() => {
-    if (hasLocaleQueue(locale)) {
-      return flush(locale);
-    }
+  )
+    .then(() => {
+      if (hasLocaleQueue(locale)) {
+        return flush(locale);
+      }
+    })
+    .finally(() => {
+      if (activeFlushes[locale] === request) delete activeFlushes[locale];
+    });
 
-    delete activeFlushes[locale];
-  });
+  activeFlushes[locale] = request;
 
-  return activeFlushes[locale];
+  return request;
 }
 
 export function registerLocaleLoader(locale: string, loader: MessagesLoader) {

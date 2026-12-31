@@ -1,11 +1,13 @@
 import { writable } from 'svelte/store';
 
-import { flush, hasLocaleQueue } from '../modules/loaderQueue';
+import { flush, hasActiveFlush, hasLocaleQueue } from '../modules/loaderQueue';
 import { getOptions } from '../configs';
 import { getClosestAvailableLocale } from './dictionary';
 import { $isLoading } from './loading';
 
 let current: string | null | undefined;
+let pending: Promise<void> | undefined;
+let loadingTimer: number | undefined;
 const internalLocale = writable<string | null | undefined>(null);
 
 function getSubLocales(refLocale: string) {
@@ -32,6 +34,10 @@ export function getCurrentLocale() {
   return current ?? undefined;
 }
 
+export function getPendingLocaleChange() {
+  return pending;
+}
+
 internalLocale.subscribe((newLocale: string | null | undefined) => {
   current = newLocale ?? undefined;
 
@@ -41,14 +47,31 @@ internalLocale.subscribe((newLocale: string | null | undefined) => {
 });
 
 const set = (newLocale: string | null | undefined): void | Promise<void> => {
+  clearTimeout(loadingTimer);
+  loadingTimer = undefined;
+
   if (
     newLocale &&
     getClosestAvailableLocale(newLocale) &&
-    hasLocaleQueue(newLocale)
+    (hasLocaleQueue(newLocale) || hasActiveFlush(newLocale))
   ) {
     const { loadingDelay } = getOptions();
 
-    let loadingTimer: number;
+    // Older loaders can still populate the dictionary, but only the latest
+    // selection should update the active locale and its loading indicator.
+    const request = flush(newLocale)
+      .then(() => {
+        if (pending === request) internalLocale.set(newLocale);
+      })
+      .finally(() => {
+        if (pending !== request) return;
+        pending = undefined;
+        clearTimeout(loadingTimer);
+        loadingTimer = undefined;
+        $isLoading.set(false);
+      });
+
+    pending = request;
 
     // if there's no current locale, we don't wait to set isLoading to true
     // because it would break pages when loading the initial locale
@@ -65,17 +88,12 @@ const set = (newLocale: string | null | undefined): void | Promise<void> => {
       $isLoading.set(true);
     }
 
-    return flush(newLocale as string)
-      .then(() => {
-        internalLocale.set(newLocale);
-      })
-      .finally(() => {
-        clearTimeout(loadingTimer);
-        $isLoading.set(false);
-      });
+    return request;
   }
 
-  return internalLocale.set(newLocale);
+  pending = undefined;
+  internalLocale.set(newLocale);
+  if (!pending) $isLoading.set(false);
 };
 
 const $locale = {

@@ -1,4 +1,8 @@
-import { getCurrentLocale, $locale } from './stores/locale';
+import {
+  getCurrentLocale,
+  getPendingLocaleChange,
+  $locale,
+} from './stores/locale';
 import { getOptions, init } from './configs';
 import { flush, registerLocaleLoader } from './modules/loaderQueue';
 import {
@@ -33,6 +37,10 @@ export function defineMessages(i: Record<string, MessageObject>) {
 }
 
 export function waitLocale(locale?: string) {
+  const pending = getPendingLocaleChange();
+
+  if (!locale && pending) return pending;
+
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion, @typescript-eslint/prefer-nullish-coalescing
   return flush(locale || getCurrentLocale() || getOptions().initialLocale!);
 }
