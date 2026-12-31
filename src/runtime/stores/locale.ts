@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 
 import { flush, hasActiveFlush, hasLocaleQueue } from '../modules/loaderQueue';
 import { getOptions } from '../configs';
@@ -96,9 +96,9 @@ const set = (newLocale: string | null | undefined): void | Promise<void> => {
   if (!pending) $isLoading.set(false);
 };
 
-const $locale = {
-  ...internalLocale,
-  set,
-};
+const update: typeof internalLocale.update = (updater) =>
+  set(updater(get(internalLocale)));
+
+const $locale = { subscribe: internalLocale.subscribe, set, update };
 
 export { $locale };

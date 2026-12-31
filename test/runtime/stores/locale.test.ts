@@ -198,6 +198,47 @@ test('a synchronous selection supersedes an earlier loader', async () => {
   expect(get($locale)).toBe('fr');
 });
 
+test('update waits for the selected dictionary before publishing the locale', async () => {
+  const release = registerDeferred('de', 'Hallo');
+
+  $locale.set('en');
+  $locale.update((value) => (value === 'en' ? 'de' : value));
+
+  const beforeLoad = get($locale);
+  const { lang } = document.documentElement;
+  const waiting = waitLocale();
+
+  release();
+  await waiting;
+
+  expect(beforeLoad).toBe('en');
+  expect(lang).toBe('en');
+  expect(get($locale)).toBe('de');
+  expect(document.documentElement.lang).toBe('de');
+  expect(lookup('greeting', 'de')).toBe('Hallo');
+});
+
+test('a synchronous update supersedes a previous locale request', async () => {
+  const release = registerDeferred('de', 'Hallo');
+  const first = $locale.set('de');
+
+  $locale.update(() => 'fr');
+  const loading = get(isLoading);
+
+  release();
+  await first;
+
+  expect(get($locale)).toBe('fr');
+  expect(document.documentElement.lang).toBe('fr');
+  expect(loading).toBe(false);
+});
+
+test('update receives the stored value even when it is null', () => {
+  $locale.set(null);
+  $locale.update((value) => (value === null ? 'fr' : 'en'));
+  expect(get($locale)).toBe('fr');
+});
+
 test('a selection made inside a loader takes precedence', async () => {
   register('de', async () => {
     $locale.set('fr');
