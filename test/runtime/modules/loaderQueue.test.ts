@@ -69,3 +69,31 @@ test('waits for loaders added while already flushing', async () => {
   expect(getMessageFromDictionary('en', 'foo')).toBe('foo');
   expect(getMessageFromDictionary('en', 'bar')).toBe('bar');
 });
+
+test('a second flush waits for both existing and newly registered loaders', async () => {
+  registerLocaleLoader('en', loader({ first: 'one' }));
+  const first = flush('en');
+
+  registerLocaleLoader('en', loader({ second: 'two' }));
+  const second = flush('en');
+
+  await first;
+  expect(second).toBe(first);
+  expect(getMessageFromDictionary('en', 'second')).toBe('two');
+});
+
+test('a rejected parent loader releases its queue for another attempt', async () => {
+  registerLocaleLoader('fr', async () => {
+    throw new Error('not available');
+  });
+
+  const first = flush('fr-CA');
+  const second = flush('fr');
+
+  await expect(first).rejects.toThrow('not available');
+  await expect(second).rejects.toThrow('not available');
+
+  registerLocaleLoader('fr', loader({ greeting: 'Bonjour' }));
+  await flush('fr-CA');
+  expect(getMessageFromDictionary('fr', 'greeting')).toBe('Bonjour');
+});

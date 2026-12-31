@@ -20,26 +20,8 @@ function createLocaleQueue(locale: string) {
   queue[locale] = new Set();
 }
 
-function removeLoaderFromQueue(locale: string, loader: MessagesLoader) {
-  queue[locale].delete(loader);
-
-  if (queue[locale].size === 0) {
-    delete queue[locale];
-  }
-}
-
 function getLocaleQueue(locale: string) {
   return queue[locale];
-}
-
-function getLocalesQueues(locale: string) {
-  return getPossibleLocales(locale)
-    .map<[string, MessagesLoader[]]>((localeItem) => {
-      const localeQueue = getLocaleQueue(localeItem);
-
-      return [localeItem, localeQueue ? [...localeQueue] : []];
-    })
-    .filter(([, localeQueue]) => localeQueue.length > 0);
 }
 
 export function hasLocaleQueue(locale?: string | null) {
@@ -50,52 +32,65 @@ export function hasLocaleQueue(locale?: string | null) {
   );
 }
 
-function loadLocaleQueue(locale: string, localeQueue: MessagesLoader[]) {
-  const allLoadersPromise = Promise.all(
-    localeQueue.map((loader) => {
-      // todo: maybe don't just remove, but add to a `loading` set?
-      removeLoaderFromQueue(locale, loader);
-
-      return loader().then((partial) => partial.default || partial);
-    }),
-  );
-
-  return allLoadersPromise.then((partials) => addMessages(locale, ...partials));
-}
-
-const activeFlushes: { [key: string]: Promise<void> } = {};
+// A request for pt-BR and one for pt-PT can share the pt dictionary
+// without waiting for each other's region-specific loaders.
+const activeLoads = new Map<string, Promise<void>>();
+const activeFlushes = new Map<string, Promise<void>>();
 
 export function hasActiveFlush(locale: string) {
-  return Object.prototype.hasOwnProperty.call(activeFlushes, locale);
+  return (
+    activeFlushes.has(locale) ||
+    getPossibleLocales(locale).some((name) => activeLoads.has(name))
+  );
+}
+
+function loadLocaleQueue(locale: string) {
+  const active = activeLoads.get(locale);
+  const loaders = getLocaleQueue(locale);
+
+  if (active || !loaders) return active;
+
+  delete queue[locale];
+
+  // Publish the pending selection before a loader can change it.
+  const request = Promise.all(
+    [...loaders].map((loader) =>
+      Promise.resolve()
+        .then(() => loader())
+        .then((partial) => partial.default || partial),
+    ),
+  )
+    .then((partials) => addMessages(locale, ...partials))
+    .finally(() => activeLoads.delete(locale));
+
+  activeLoads.set(locale, request);
+
+  return request;
+}
+
+function hasPendingLoad(locale: string) {
+  return activeLoads.has(locale) || getLocaleQueue(locale)?.size;
 }
 
 export function flush(locale: string): Promise<void> {
-  if (!hasLocaleQueue(locale)) {
-    if (hasActiveFlush(locale)) {
-      return activeFlushes[locale];
-    }
+  if (locale == null) return Promise.resolve();
 
-    return Promise.resolve();
-  }
+  const active = activeFlushes.get(locale);
 
-  // get queue of XX-YY and XX locales
-  const queues = getLocalesQueues(locale);
+  if (active) return active;
 
-  const request = Promise.all(
-    queues.map(([localeName, localeQueue]) =>
-      loadLocaleQueue(localeName, localeQueue),
-    ),
-  )
+  const locales = getPossibleLocales(locale);
+
+  if (!locales.some(hasPendingLoad)) return Promise.resolve();
+
+  const request = Promise.all(locales.map(loadLocaleQueue))
+    .finally(() => activeFlushes.delete(locale))
     .then(() => {
-      if (hasLocaleQueue(locale)) {
-        return flush(locale);
-      }
-    })
-    .finally(() => {
-      if (activeFlushes[locale] === request) delete activeFlushes[locale];
+      // Pick up loaders registered while the previous batch was running.
+      if (locales.some(hasPendingLoad)) return flush(locale);
     });
 
-  activeFlushes[locale] = request;
+  activeFlushes.set(locale, request);
 
   return request;
 }

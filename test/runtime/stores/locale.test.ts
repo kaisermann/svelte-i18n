@@ -112,13 +112,11 @@ test('should flush the queue of the locale when changing the store value', async
 function registerDeferred(locale: string, greeting: string) {
   let release: () => void;
 
-  register(
-    locale,
-    () =>
-      new Promise((resolve) => {
-        release = () => resolve({ greeting });
-      }),
-  );
+  const messages = new Promise((resolve) => {
+    release = () => resolve({ greeting });
+  });
+
+  register(locale, () => messages);
 
   return () => release();
 }
@@ -128,7 +126,7 @@ test('a slow initial locale cannot overwrite a later selection', async () => {
 
   register('de', async () => ({ greeting: 'Hallo' }));
 
-  const initial = init({ fallbackLocale: 'en' });
+  const initial = init({ initialLocale: 'en', fallbackLocale: 'fr' });
 
   await $locale.set('de');
   resolveEnglish();
@@ -158,6 +156,38 @@ test('waitLocale waits for the latest selection when the initial locale loads fi
   expect(get(isLoading)).toBe(false);
 });
 
+test('regional selections share the pending parent dictionary', async () => {
+  const resolveParent = registerDeferred('pt', 'Olá');
+  const first = $locale.set('pt-BR');
+  const latest = $locale.set('pt-PT');
+  const beforeLoad = get($locale);
+  const waited = waitLocale().then(() => lookup('greeting', 'pt-PT'));
+
+  await Promise.resolve();
+  resolveParent();
+  await Promise.all([first, latest]);
+
+  expect(beforeLoad).toBeUndefined();
+  expect(await waited).toBe('Olá');
+  expect(get($locale)).toBe('pt-PT');
+});
+
+test('a selection waits for the fallback started during init', async () => {
+  const resolveFallback = registerDeferred('it', 'Ciao');
+  const initial = init({ fallbackLocale: 'it' });
+  const selected = $locale.set('es');
+  const loading = get(isLoading);
+  const waited = waitLocale('es').then(() => lookup('greeting', 'es'));
+
+  await Promise.resolve();
+  resolveFallback();
+  await Promise.all([initial, selected]);
+
+  expect(loading).toBe(true);
+  expect(await waited).toBe('Ciao');
+  expect(get($locale)).toBe('es');
+});
+
 test('a synchronous selection supersedes an earlier loader', async () => {
   register('en', async () => ({ greeting: 'Hello' }));
   const initial = $locale.set('en');
@@ -166,6 +196,19 @@ test('a synchronous selection supersedes an earlier loader', async () => {
   expect(get(isLoading)).toBe(false);
   await initial;
   expect(get($locale)).toBe('fr');
+});
+
+test('a selection made inside a loader takes precedence', async () => {
+  register('de', async () => {
+    $locale.set('fr');
+
+    return { greeting: 'Hallo' };
+  });
+
+  await $locale.set('de');
+
+  expect(get($locale)).toBe('fr');
+  expect(get(isLoading)).toBe(false);
 });
 
 test('a selection made by a loading subscriber takes precedence', async () => {
